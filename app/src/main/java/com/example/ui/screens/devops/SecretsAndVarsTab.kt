@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,7 +21,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
@@ -30,6 +30,7 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +70,7 @@ private val SIGNING_PRESETS = listOf(
     "KEY_PASSWORD"
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SecretsAndVarsTab(
     state: SecretsUiState,
@@ -110,8 +113,16 @@ fun SecretsAndVarsTab(
         return
     }
 
+    PullToRefreshBox(
+        isRefreshing = state.isLoading,
+        onRefresh = onRefresh,
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("secrets_pull_to_refresh")
+    ) {
     Column(
         modifier = Modifier
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -134,17 +145,6 @@ fun SecretsAndVarsTab(
                     .weight(1f)
                     .testTag("subtab_variables_chip")
             )
-            IconButton(
-                onClick = onRefresh,
-                enabled = !state.isLoading && !state.isSaving,
-                modifier = Modifier.testTag("secrets_refresh_button")
-            ) {
-                Icon(
-                    Icons.Rounded.Refresh,
-                    contentDescription = ds.refresh,
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
         }
 
         if (!showVariables) {
@@ -376,6 +376,7 @@ fun SecretsAndVarsTab(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
     }
 
     // Secret Add/Update dialog — value is never persisted and cleared immediately upon save/dismiss

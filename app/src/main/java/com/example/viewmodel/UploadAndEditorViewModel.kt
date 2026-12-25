@@ -86,7 +86,7 @@ class UploadAndEditorViewModel(
                 )
             }
             try {
-                val plan = fileProcessor.prepareZipArchive(zipUri)
+                val plan = fileProcessor.prepareZipArchive(zipUri, _uploadState.value.targetPrefix)
                 _uploadState.update {
                     it.copy(
                         isPreparing = false,
@@ -129,7 +129,7 @@ class UploadAndEditorViewModel(
                 )
             }
             try {
-                val plan = fileProcessor.prepareDocumentTree(treeUri)
+                val plan = fileProcessor.prepareDocumentTree(treeUri, _uploadState.value.targetPrefix)
                 _uploadState.update {
                     it.copy(
                         isPreparing = false,

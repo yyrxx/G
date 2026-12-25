@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
@@ -42,7 +43,6 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Warning
@@ -68,6 +68,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -251,17 +252,6 @@ fun RepoBrowserScreen(
                             Icon(
                                 Icons.Rounded.NoteAdd,
                                 contentDescription = strings.newFileTitle,
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                        IconButton(
-                            onClick = onRefresh,
-                            enabled = !state.isLoading && !state.isMutating,
-                            modifier = Modifier.testTag("browser_refresh_button")
-                        ) {
-                            Icon(
-                                Icons.Rounded.Refresh,
-                                contentDescription = strings.refresh,
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
                         }
@@ -549,66 +539,97 @@ fun RepoBrowserScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    when {
-                        state.isLoading || state.isMutating -> {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator()
+                    PullToRefreshBox(
+                        isRefreshing = state.isLoading,
+                        onRefresh = onRefresh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .testTag("browser_pull_to_refresh")
+                    ) {
+                        when {
+                            state.isLoading && state.fullTree.isEmpty() || state.isMutating -> {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator()
+                                }
                             }
-                        }
 
-                        state.errorMessage != null -> {
-                            EmptyStateView(
-                                icon = Icons.Rounded.Warning,
-                                title = state.errorMessage,
-                                subtitle = repo.fullName,
-                                actionLabel = strings.retry,
-                                onAction = onRefresh
-                            )
-                        }
-
-                        state.visibleItems.isEmpty() && state.searchQuery.isNotBlank() -> {
-                            EmptyStateView(
-                                icon = Icons.Rounded.Search,
-                                title = strings.browserFilterEmptyTitle,
-                                subtitle = strings.browserFilterEmptySubtitle
-                            )
-                        }
-
-                        state.visibleItems.isEmpty() -> {
-                            EmptyStateView(
-                                icon = Icons.Rounded.Folder,
-                                title = strings.browserEmptyTitle,
-                                subtitle = strings.browserEmptySubtitle,
-                                actionLabel = strings.uploadToRepo,
-                                onAction = { onOpenUpload(repo, state.activeBranch, state.currentPath) }
-                            )
-                        }
-
-                        else -> {
-                            LazyColumn(
-                                contentPadding = PaddingValues(bottom = 96.dp, top = 2.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(state.visibleItems, key = { "${it.type}_${it.path}" }) { item ->
-                                    RepoTreeRow(
-                                        item = item,
-                                        showFullPath = state.searchQuery.isNotBlank(),
-                                        onClick = {
-                                            if (item.type == RepoItemType.DIR) {
-                                                onOpenFolder(item.path)
-                                            } else {
-                                                onEditFile(item)
-                                            }
-                                        },
-                                        onEdit = { onEditFile(item) },
-                                        onRename = { fileToRename = item },
-                                        onMove = { itemToMove = item },
-                                        onDeleteFile = { fileToDelete = item },
-                                        onDeleteFolder = { folderToDelete = item }
+                            state.errorMessage != null -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState()),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    EmptyStateView(
+                                        icon = Icons.Rounded.Warning,
+                                        title = state.errorMessage,
+                                        subtitle = repo.fullName,
+                                        actionLabel = strings.retry,
+                                        onAction = onRefresh
                                     )
+                                }
+                            }
+
+                            state.visibleItems.isEmpty() && state.searchQuery.isNotBlank() -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState()),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    EmptyStateView(
+                                        icon = Icons.Rounded.Search,
+                                        title = strings.browserFilterEmptyTitle,
+                                        subtitle = strings.browserFilterEmptySubtitle
+                                    )
+                                }
+                            }
+
+                            state.visibleItems.isEmpty() -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState()),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    EmptyStateView(
+                                        icon = Icons.Rounded.Folder,
+                                        title = strings.browserEmptyTitle,
+                                        subtitle = strings.browserEmptySubtitle,
+                                        actionLabel = strings.uploadToRepo,
+                                        onAction = { onOpenUpload(repo, state.activeBranch, state.currentPath) }
+                                    )
+                                }
+                            }
+
+                            else -> {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(bottom = 96.dp, top = 2.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(state.visibleItems, key = { "${it.type}_${it.path}" }) { item ->
+                                        RepoTreeRow(
+                                            item = item,
+                                            showFullPath = state.searchQuery.isNotBlank(),
+                                            onClick = {
+                                                if (item.type == RepoItemType.DIR) {
+                                                    onOpenFolder(item.path)
+                                                } else {
+                                                    onEditFile(item)
+                                                }
+                                            },
+                                            onEdit = { onEditFile(item) },
+                                            onRename = { fileToRename = item },
+                                            onMove = { itemToMove = item },
+                                            onDeleteFile = { fileToDelete = item },
+                                            onDeleteFolder = { folderToDelete = item }
+                                        )
+                                    }
                                 }
                             }
                         }

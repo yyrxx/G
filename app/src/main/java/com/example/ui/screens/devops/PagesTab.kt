@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.OpenInBrowser
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -32,6 +32,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +73,7 @@ import com.example.utils.DomainDnsHelper
 import com.example.utils.FormatUtils
 import com.example.viewmodel.PagesUiState
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PagesTab(
     repo: GitHubRepo,
@@ -121,8 +124,16 @@ fun PagesTab(
         return
     }
 
+    PullToRefreshBox(
+        isRefreshing = state.isLoading,
+        onRefresh = onRefresh,
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("pages_pull_to_refresh")
+    ) {
     Column(
         modifier = Modifier
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -273,9 +284,10 @@ fun PagesTab(
                                 containerColor = containerColor
                             )
                         }
-                        if (!info.latestBuild?.errorMessage.isNullOrBlank()) {
+                        val buildError = info.latestBuild?.errorMessage
+                        if (!buildError.isNullOrBlank()) {
                             NoticeBanner(
-                                text = info.latestBuild!!.errorMessage!!,
+                                text = buildError,
                                 accent = MaterialTheme.colorScheme.error,
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer
@@ -342,28 +354,11 @@ fun PagesTab(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = ds.pagesSourceTypeLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !state.isLoading && !state.isSaving,
-                        modifier = Modifier.testTag("pages_refresh_button")
-                    ) {
-                        Icon(
-                            Icons.Rounded.Refresh,
-                            contentDescription = ds.refresh,
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
+                Text(
+                    text = ds.pagesSourceTypeLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     SelectChip(
@@ -748,6 +743,7 @@ fun PagesTab(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
     }
 
     // Confirm overwrite existing CNAME file

@@ -89,7 +89,6 @@ fun HomeScreen(
     onToggleRepoVisibility: (GitHubRepo, Boolean) -> Unit,
     onDeleteRepo: (GitHubRepo) -> Unit,
     onViewAllRepos: () -> Unit,
-    onOpenAbout: () -> Unit,
     onOpenAiAssistant: () -> Unit,
     onShowMessage: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -104,7 +103,7 @@ fun HomeScreen(
     var repoToDelete by remember { mutableStateOf<GitHubRepo?>(null) }
 
     val publicCount = if (allRepos.isNotEmpty()) allRepos.count { !it.isPrivate } else user.publicRepos
-    val privateCount = user.totalPrivateRepos ?: allRepos.count { it.isPrivate }
+    val privateCount = if (allRepos.isNotEmpty()) allRepos.count { it.isPrivate } else (user.totalPrivateRepos ?: 0)
     val totalCount = if (allRepos.isNotEmpty()) allRepos.size else (publicCount + privateCount)
     val totalStars = remember(allRepos) { allRepos.sumOf { it.stargazersCount } }
 

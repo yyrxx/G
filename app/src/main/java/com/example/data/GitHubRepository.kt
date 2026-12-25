@@ -221,7 +221,7 @@ class GitHubRepository(
     suspend fun fetchRepositories(): List<GitHubRepo> = withContext(Dispatchers.IO) {
         val all = mutableListOf<GitHubRepo>()
         var page = 1
-        while (page <= 5) {
+        while (page <= 10) {
             val batch = api.getUserRepos(page = page)
             all.addAll(batch.map(::mapRepoDto))
             if (batch.size < 100) break

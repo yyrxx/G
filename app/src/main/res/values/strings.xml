@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Giti App</string>
-    <string name="developer_name">حسن محمد</string>
-    <string name="copyright_line">© حسن محمد</string>
+    <string name="developer_name">Hassan Jasim</string>
+    <string name="copyright_line">© 2026 Hassan Jasim. All rights reserved.</string>
     <string name="app_logo_desc">شعار Giti App</string>
     <string name="btn_open_menu">فتح القائمة الجانبية</string>
     <string name="btn_back">رجوع</string>

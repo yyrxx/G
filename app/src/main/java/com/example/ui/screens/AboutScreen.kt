@@ -75,6 +75,7 @@ private val openSourceCredits = listOf(
     OpenSourceCredit("Coil", "Coil Contributors", "Apache 2.0"),
     OpenSourceCredit("BouncyCastle", "Legion of the Bouncy Castle", "MIT"),
     OpenSourceCredit("Jetpack DataStore", "Google AndroidX", "Apache 2.0"),
+    OpenSourceCredit("Firebase AI Logic & App Check", "Google", "Apache 2.0"),
     OpenSourceCredit("IBM Plex Sans Arabic", "IBM Corp.", "SIL OFL 1.1"),
     OpenSourceCredit("JetBrains Mono", "JetBrains", "SIL OFL 1.1")
 )

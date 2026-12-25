@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 
 data class MainUiState(
     val isInitializing: Boolean = true,
+    val restoreError: String? = null,
     val settings: AppSettings = AppSettings(),
     val user: GitHubUser? = null,
     val isAuthBusy: Boolean = false,
@@ -86,24 +87,50 @@ class GitiAppViewModel(application: Application) : AndroidViewModel(application)
 
     private fun strings() = stringsFor(_uiState.value.settings.language)
 
+    fun retryRestoreSession() {
+        _uiState.update { it.copy(isInitializing = true, restoreError = null) }
+        restoreSession()
+    }
+
     private fun restoreSession() {
         viewModelScope.launch {
             if (!gitHubRepository.hasSavedSession()) {
-                _uiState.update { it.copy(isInitializing = false, user = null) }
+                _uiState.update { it.copy(isInitializing = false, restoreError = null, user = null) }
                 return@launch
             }
             try {
                 val user = gitHubRepository.fetchCurrentUser()
-                _uiState.update { it.copy(isInitializing = false, user = user) }
+                _uiState.update { it.copy(isInitializing = false, restoreError = null, user = user) }
                 loadRepositories()
+            } catch (e: retrofit2.HttpException) {
+                val msg = GitHubErrorMapper.map(e, strings())
+                if (e.code() == 401) {
+                    gitHubRepository.signOut()
+                    _uiState.update {
+                        it.copy(
+                            isInitializing = false,
+                            restoreError = null,
+                            user = null,
+                            authMessage = msg,
+                            authIsError = true
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isInitializing = false,
+                            restoreError = msg
+                        )
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val msg = GitHubErrorMapper.map(e, strings())
                 _uiState.update {
                     it.copy(
                         isInitializing = false,
-                        user = null,
-                        authMessage = msg,
-                        authIsError = true
+                        restoreError = msg
                     )
                 }
             }

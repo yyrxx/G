@@ -17,23 +17,32 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.FolderCopy
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +52,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -54,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,12 +73,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.config.LocalAiStrings
 import com.example.config.LocalAppStrings
 import com.example.config.LocalDevOpsStrings
-import com.example.config.devOpsStringsFor
 import com.example.config.stringsFor
 import com.example.data.ArtifactManager
 import com.example.data.GitHubDevOpsRepository
@@ -76,6 +89,7 @@ import com.example.firebase.configureAppCheck
 import com.example.model.AppLanguage
 import com.example.model.DevOpsTab
 import com.example.ui.components.GitiAtmosphereBackground
+import com.example.ui.components.GlassCard
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AiAssistantScreen
 import com.example.ui.screens.EditorScreen
@@ -103,16 +117,16 @@ private data class PendingNotificationTarget(
     val runId: Long?
 )
 
-private sealed interface AppScreen {
-    data object Home : AppScreen
-    data object Repositories : AppScreen
-    data object Settings : AppScreen
-    data object RepoBrowser : AppScreen
-    data object RepoDevOps : AppScreen
-    data object Upload : AppScreen
-    data object Editor : AppScreen
-    data object About : AppScreen
-    data object AiAssistant : AppScreen
+private enum class AppScreen {
+    Home,
+    Repositories,
+    Settings,
+    RepoBrowser,
+    RepoDevOps,
+    Upload,
+    Editor,
+    About,
+    AiAssistant
 }
 
 private data class NavTabItem(
@@ -123,10 +137,41 @@ private data class NavTabItem(
     val testTag: String
 )
 
+private inline fun <reified VM : ViewModel> simpleFactory(
+    crossinline creator: () -> VM
+): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        return creator() as T
+    }
+}
+
 class MainActivity : ComponentActivity() {
 
     private val mainViewModel: GitiAppViewModel by viewModels()
     private val aiViewModel: AiAssistantViewModel by viewModels()
+    private val artifactManager by lazy { ArtifactManager(applicationContext) }
+    private val browserViewModel: RepoBrowserViewModel by viewModels {
+        simpleFactory { RepoBrowserViewModel(mainViewModel.gitHubRepository) }
+    }
+    private val uploadEditorViewModel: UploadAndEditorViewModel by viewModels {
+        simpleFactory {
+            UploadAndEditorViewModel(
+                repository = mainViewModel.gitHubRepository,
+                fileProcessor = SafeZipAndFileProcessor(applicationContext)
+            )
+        }
+    }
+    private val devOpsViewModel: RepoDevOpsViewModel by viewModels {
+        simpleFactory {
+            RepoDevOpsViewModel(
+                coreRepo = mainViewModel.gitHubRepository,
+                devOpsRepo = GitHubDevOpsRepository(mainViewModel.gitHubRepository),
+                artifactManager = artifactManager,
+                appContext = applicationContext
+            )
+        }
+    }
     private val pendingNotificationTarget = mutableStateOf<PendingNotificationTarget?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -141,21 +186,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val mainState by mainViewModel.uiState.collectAsStateWithLifecycle()
-            val fileProcessor = remember { SafeZipAndFileProcessor(applicationContext) }
-            val artifactManager = remember { ArtifactManager(applicationContext) }
-            val devOpsRepository = remember { GitHubDevOpsRepository(mainViewModel.gitHubRepository) }
-            val browserViewModel = remember { RepoBrowserViewModel(mainViewModel.gitHubRepository) }
-            val uploadEditorViewModel = remember {
-                UploadAndEditorViewModel(mainViewModel.gitHubRepository, fileProcessor)
-            }
-            val devOpsViewModel = remember {
-                RepoDevOpsViewModel(
-                    coreRepo = mainViewModel.gitHubRepository,
-                    devOpsRepo = devOpsRepository,
-                    artifactManager = artifactManager,
-                    appContext = applicationContext
-                )
-            }
             val notifTarget by pendingNotificationTarget
 
             GitiAppTheme(
@@ -221,9 +251,9 @@ private fun GitiAppRoot(
     val semantic = LocalSemanticColors.current
     val context = LocalContext.current
 
-    var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
-    var lastTopLevelTab by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
-    var previousBeforeOverlay by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
+    var currentScreen by rememberSaveable { mutableStateOf(AppScreen.Home) }
+    var lastTopLevelTab by rememberSaveable { mutableStateOf(AppScreen.Home) }
+    var previousBeforeOverlay by rememberSaveable { mutableStateOf(AppScreen.Home) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -332,6 +362,75 @@ private fun GitiAppRoot(
                 }
             }
 
+            mainState.restoreError != null && !mainState.isAuthenticated -> {
+                GitiAtmosphereBackground {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        GlassCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 420.dp),
+                            shape = RoundedCornerShape(24.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(60.dp),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CloudOff,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = mainState.restoreError.orEmpty(),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Button(
+                                    onClick = { mainViewModel.retryRestoreSession() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("restore_retry_button"),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text(strings.retry)
+                                }
+                                OutlinedButton(
+                                    onClick = { mainViewModel.signOut() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("restore_sign_out_button"),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text(strings.drawerSignOut)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             !mainState.isAuthenticated -> {
                 LoginScreen(
                     isBusy = mainState.isAuthBusy,
@@ -351,8 +450,8 @@ private fun GitiAppRoot(
                 )
             }
 
-            isTopLevelScreen -> {
-                val user = mainState.user!!
+            isTopLevelScreen && mainState.user != null -> {
+                val user = mainState.user ?: return@Scaffold
                 GitiAtmosphereBackground {
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val useRail = maxWidth >= 600.dp
@@ -803,7 +902,6 @@ private fun TopLevelContent(
                     },
                     onDeleteRepo = { repo -> mainViewModel.deleteRepository(repo) },
                     onViewAllRepos = { onNavigateTab(AppScreen.Repositories) },
-                    onOpenAbout = { onOpenScreen(AppScreen.About, AppScreen.Home) },
                     onOpenAiAssistant = {
                         aiViewModel.clearContext()
                         onOpenScreen(AppScreen.AiAssistant, AppScreen.Home)
@@ -863,14 +961,11 @@ private fun TopLevelContent(
                 SettingsScreen(
                     settings = mainState.settings,
                     user = mainState.user,
-                    isBusy = mainState.isAuthBusy,
                     showBackButton = false,
                     onBack = { onNavigateTab(AppScreen.Home) },
                     onOpenAbout = { onOpenScreen(AppScreen.About, AppScreen.Settings) },
                     onSelectTheme = { mainViewModel.setThemeMode(it) },
                     onSelectLanguage = { mainViewModel.setLanguage(it) },
-                    onSaveProxyUrl = { mainViewModel.saveOAuthProxyUrl(it) },
-                    onUpdatePat = { mainViewModel.signInWithPat(it, fromSettings = true) },
                     onSignOut = { mainViewModel.signOut() },
                     onShowMessage = { msg, err -> mainViewModel.showMessage(msg, err) }
                 )

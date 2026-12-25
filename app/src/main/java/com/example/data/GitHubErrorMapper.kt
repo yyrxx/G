@@ -41,7 +41,7 @@ object GitHubErrorMapper {
                     403 -> when {
                         remaining == "0" -> strings.errRateLimit
                         isDeleteRepoContext -> strings.errForbiddenDelete
-                        isRenameRepoContext -> strings.errForbiddenGeneric
+                        isRenameRepoContext -> strings.renameRepoNoPermission
                         else -> strings.errForbiddenGeneric
                     }
                     429 -> strings.errRateLimit

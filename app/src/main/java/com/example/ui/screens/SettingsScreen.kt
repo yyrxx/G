@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,11 +57,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.config.AppConfig
 import com.example.config.LocalAppStrings
 import com.example.model.AppLanguage
@@ -82,14 +79,11 @@ import com.example.utils.FormatUtils
 fun SettingsScreen(
     settings: AppSettings,
     user: GitHubUser?,
-    isBusy: Boolean,
     showBackButton: Boolean = false,
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
-    onSaveProxyUrl: (String) -> Unit,
-    onUpdatePat: (String) -> Unit,
     onSignOut: () -> Unit,
     onShowMessage: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -386,45 +380,6 @@ fun SettingsScreen(
                             }
                         }
                     )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ContactQuickButton(
-                            imageRes = R.drawable.gmail,
-                            label = strings.aboutEmailLabel,
-                            testTag = "settings_email_button",
-                            onClick = {
-                                if (!FormatUtils.openEmail(context, AppConfig.CONTACT_EMAIL, AppConfig.APP_NAME)) {
-                                    onShowMessage(strings.aboutOpenFailed, true)
-                                }
-                            }
-                        )
-                        ContactQuickButton(
-                            imageRes = R.drawable.whatsapp,
-                            label = strings.aboutWhatsAppLabel,
-                            testTag = "settings_whatsapp_button",
-                            onClick = {
-                                if (!FormatUtils.openExternalUrl(context, AppConfig.WHATSAPP_URL)) {
-                                    onShowMessage(strings.aboutOpenFailed, true)
-                                }
-                            }
-                        )
-                        ContactQuickButton(
-                            imageRes = R.drawable.telegram,
-                            label = strings.aboutTelegramLabel,
-                            testTag = "settings_telegram_button",
-                            onClick = {
-                                if (!FormatUtils.openExternalUrl(context, AppConfig.TELEGRAM_URL)) {
-                                    onShowMessage(strings.aboutOpenFailed, true)
-                                }
-                            }
-                        )
-                    }
                 }
             }
 
@@ -585,47 +540,6 @@ private fun SettingsActionRow(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun ContactQuickButton(
-    imageRes: Int,
-    label: String,
-    testTag: String,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .testTag(testTag),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Surface(
-            modifier = Modifier.size(44.dp),
-            shape = RoundedCornerShape(13.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Image(
-                    painter = painterResource(id = imageRes),
-                    contentDescription = label,
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                )
-            }
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
         )
     }
 }

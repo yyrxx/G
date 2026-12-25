@@ -25,7 +25,11 @@ class SafeZipAndFileProcessor(
     private val context: Context
 ) {
 
-    suspend fun prepareZipArchive(zipUri: Uri): PreparedUploadPlan = withContext(Dispatchers.IO) {
+    suspend fun prepareZipArchive(
+        zipUri: Uri,
+        targetPrefix: String = ""
+    ): PreparedUploadPlan = withContext(Dispatchers.IO) {
+        val cleanPrefix = targetPrefix.trim().trim('/')
         val displayName = queryDisplayName(zipUri) ?: "archive.zip"
         val tempRoot = File(context.cacheDir, "giti_zip_${UUID.randomUUID()}")
         if (!tempRoot.mkdirs()) {
@@ -117,19 +121,21 @@ class SafeZipAndFileProcessor(
 
             // إزالة المجلد الجذري الوحيد تلقائياً وإجبارياً
             val strippedRoot = detectSingleRootFolder(extractedEntries.map { it.first })
-            val finalFiles = extractedEntries.map { (relPath, file) ->
-                val finalPath = if (strippedRoot != null) {
+            val finalFiles = extractedEntries.mapNotNull { (relPath, file) ->
+                val withoutRoot = if (strippedRoot != null) {
                     relPath.removePrefix("$strippedRoot/")
                 } else {
                     relPath
                 }
+                if (withoutRoot.isBlank()) return@mapNotNull null
+                val finalPath = if (cleanPrefix.isEmpty()) withoutRoot else "$cleanPrefix/$withoutRoot"
                 UploadLocalFile(
                     normalizedPath = finalPath,
                     absoluteTempPath = file.absolutePath,
                     contentUriString = null,
                     sizeBytes = file.length()
                 )
-            }.filter { it.normalizedPath.isNotBlank() }
+            }
 
             if (finalFiles.isEmpty()) {
                 cleanupTempDir(tempRoot.absolutePath)
@@ -150,11 +156,17 @@ class SafeZipAndFileProcessor(
         }
     }
 
-    suspend fun prepareDocumentTree(treeUri: Uri): PreparedUploadPlan = withContext(Dispatchers.IO) {
+    suspend fun prepareDocumentTree(
+        treeUri: Uri,
+        targetPrefix: String = ""
+    ): PreparedUploadPlan = withContext(Dispatchers.IO) {
+        val cleanPrefix = targetPrefix.trim().trim('/')
         val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
         val rootName = queryTreeDisplayName(treeUri, rootDocId) ?: "folder"
         val collected = mutableListOf<UploadLocalFile>()
         var ignoredCount = 0
+        var seenEntries = 0
+        var totalBytes = 0L
 
         fun walk(parentDocId: String, relativePrefix: String) {
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
@@ -177,6 +189,11 @@ class SafeZipAndFileProcessor(
                     val size = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else 0L
                     val relPath = if (relativePrefix.isEmpty()) name else "$relativePrefix/$name"
 
+                    seenEntries++
+                    if (seenEntries > AppConfig.MAX_ZIP_ENTRIES) {
+                        throw ZipSecurityException(ZipErrorReason.ZIP_BOMB)
+                    }
+
                     if (shouldIgnorePath(relPath)) {
                         ignoredCount++
                         continue
@@ -189,10 +206,15 @@ class SafeZipAndFileProcessor(
                             ignoredCount++
                             continue
                         }
+                        totalBytes += size
+                        if (totalBytes > AppConfig.MAX_ZIP_UNCOMPRESSED_BYTES) {
+                            throw ZipSecurityException(ZipErrorReason.ZIP_BOMB)
+                        }
+                        val finalPath = if (cleanPrefix.isEmpty()) relPath else "$cleanPrefix/$relPath"
                         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
                         collected.add(
                             UploadLocalFile(
-                                normalizedPath = relPath,
+                                normalizedPath = finalPath,
                                 absoluteTempPath = null,
                                 contentUriString = docUri.toString(),
                                 sizeBytes = size,
